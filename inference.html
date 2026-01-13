@@ -18,18 +18,21 @@
   </div>
 
   <script>
-    // Firebase config from your google-services.json
-    const firebaseConfig = {
-      apiKey: "AIzaSyD6j9CZ_ute94jS05yDAmLuxN2hccILhEs",
-      authDomain: "infantguardian-d495b.firebaseapp.com",
-      projectId: "infantguardian-d495b",
-      storageBucket: "infantguardian-d495b.appspot.com",
-      messagingSenderId: "309621942434",
-      appId: "1:309621942434:web:33737ad8f7cffa9c928ffb"
-    };
-
-    // Initialize Firebase
-    firebase.initializeApp(firebaseConfig);
+    // Load local, gitignored Firebase client config (create secrets/firebase-config.js)
+    // This file exposes `window.firebaseConfig` in pages and `self.firebaseConfig` in service workers.
+    (function () {
+      var script = document.createElement('script');
+      script.src = 'secrets/firebase-config.js';
+      script.onload = function () {
+        if (window.firebaseConfig) {
+          try { firebase.initializeApp(window.firebaseConfig); } catch (e) { console.error('Firebase init failed', e); }
+        } else {
+          console.error('Missing secrets/firebase-config.js - please create it with your firebaseConfig.');
+        }
+      };
+      script.onerror = function () { console.error('Failed to load secrets/firebase-config.js'); };
+      document.head.appendChild(script);
+    })();
 
     // Initialize FCM
     const messaging = firebase.messaging();

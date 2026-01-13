@@ -84,18 +84,20 @@ async function main() {
   // Initialize admin once, prefer local service account file if present
   if (!admin.apps.length) {
     try {
-      const saPath = path.join(__dirname, 'infantguardian-d495b-2a9ddd348be2.json');
+      const secretsSaPath = path.join(__dirname, 'secrets', 'infantguardian-d495b-2a9ddd348be2.json');
+      const defaultSaPath = path.join(__dirname, 'infantguardian-d495b-2a9ddd348be2.json');
+      const saPath = fs.existsSync(secretsSaPath) ? secretsSaPath : defaultSaPath;
       if (fs.existsSync(saPath)) {
         const serviceAccount = require(saPath);
         admin.initializeApp({
           credential: admin.credential.cert(serviceAccount),
           projectId: serviceAccount.project_id
         });
-        console.log('firebase-admin initialized using local service account file');
+        console.log('firebase-admin initialized using local service account file:', saPath);
       } else {
         if (!process.env.GOOGLE_APPLICATION_CREDENTIALS) {
           console.error('Missing env var GOOGLE_APPLICATION_CREDENTIALS (path to service-account.json).');
-          console.error('Either set the env var or place a service account JSON named infantguardian-d495b-2a9ddd348be2.json next to this script.');
+          console.error('Either set the env var or place a service account JSON named infantguardian-d495b-2a9ddd348be2.json next to this script or in ./secrets/.');
           process.exit(2);
         }
         admin.initializeApp({ credential: admin.credential.applicationDefault() });

@@ -40,3 +40,7 @@ build/
 .firebase/
 .cache/
 .idea/
+
+# Local secrets (do not commit)
+secrets/
+secrets/*

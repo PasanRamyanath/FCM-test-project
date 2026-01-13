@@ -35,14 +35,16 @@ if (!process.env.GOOGLE_APPLICATION_CREDENTIALS) {
 
 if (!admin.apps.length) {
   try {
-    const saPath = path.join(__dirname, 'infantguardian-d495b-2a9ddd348be2.json');
+    const secretsSaPath = path.join(__dirname, 'secrets', 'infantguardian-d495b-2a9ddd348be2.json');
+    const defaultSaPath = path.join(__dirname, 'infantguardian-d495b-2a9ddd348be2.json');
+    const saPath = fs.existsSync(secretsSaPath) ? secretsSaPath : defaultSaPath;
     if (fs.existsSync(saPath)) {
       const serviceAccount = require(saPath);
       admin.initializeApp({
         credential: admin.credential.cert(serviceAccount),
         projectId: serviceAccount.project_id
       });
-      console.log('firebase-admin initialized using local service account file');
+      console.log('firebase-admin initialized using local service account file:', saPath);
     } else {
       if (!process.env.GOOGLE_APPLICATION_CREDENTIALS) {
         console.warn('Warning: GOOGLE_APPLICATION_CREDENTIALS not set; falling back to applicationDefault()');

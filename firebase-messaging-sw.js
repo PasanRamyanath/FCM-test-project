@@ -1,17 +1,16 @@
 importScripts('https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/9.23.0/firebase-messaging-compat.js');
 
-// Firebase config (must match the app's config)
-const firebaseConfig = {
-  apiKey: "AIzaSyD6j9CZ_ute94jS05yDAmLuxN2hccILhEs",
-  authDomain: "infantguardian-d495b.firebaseapp.com",
-  projectId: "infantguardian-d495b",
-  storageBucket: "infantguardian-d495b.appspot.com",
-  messagingSenderId: "309621942434",
-  appId: "1:309621942434:web:33737ad8f7cffa9c928ffb"
-};
+// Load local, gitignored Firebase client config for the service worker
+importScripts('secrets/firebase-config.js');
 
-firebase.initializeApp(firebaseConfig);
+// Initialize Firebase in SW using self.firebaseConfig
+if (typeof self !== 'undefined' && self.firebaseConfig) {
+  try { firebase.initializeApp(self.firebaseConfig); }
+  catch (e) { console.error('SW Firebase init failed', e); }
+} else {
+  console.error('Missing secrets/firebase-config.js or it does not expose self.firebaseConfig');
+}
 
 const messaging = firebase.messaging();
 
