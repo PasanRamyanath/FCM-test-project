@@ -1,0 +1,42 @@
+# Credentials
+service-account.json
+*.pem
+*.p12
+
+# Node
+node_modules/
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Environment / secrets
+.env
+.env.local
+*.env
+
+# Firebase service account (specific) - DO NOT commit
+infantguardian-d495b-2a9ddd348be2.json
+service-account.json
+
+# Generic secret/key files
+*.key
+*.pem
+*.p12
+*.asc
+
+# Logs
+npm-debug.log
+yarn-debug.log
+yarn-error.log
+logs/
+
+# Build / dependency folders
+dist/
+build/
+
+# Other
+.firebase/
+.cache/
+.idea/

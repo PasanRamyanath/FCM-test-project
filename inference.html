@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>FCM Listener</title>
+  <link rel="icon" href="data:,">
+  <style>
+    #messages { margin-top: 12px; }
+    .received { color: red; font-weight: 600; }
+  </style>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-messaging-compat.js"></script>
+</head>
+<body>
+  <h1>Baby Cry FCM Results</h1>
+  <div id="messages"></div>
+  <div>
+    <button id="sendBtn">Send Test Message (one-click)</button>
+  </div>
+
+  <script>
+    // Firebase config from your google-services.json
+    const firebaseConfig = {
+      apiKey: "AIzaSyD6j9CZ_ute94jS05yDAmLuxN2hccILhEs",
+      authDomain: "infantguardian-d495b.firebaseapp.com",
+      projectId: "infantguardian-d495b",
+      storageBucket: "infantguardian-d495b.appspot.com",
+      messagingSenderId: "309621942434",
+      appId: "1:309621942434:web:33737ad8f7cffa9c928ffb"
+    };
+
+    // Initialize Firebase
+    firebase.initializeApp(firebaseConfig);
+
+    // Initialize FCM
+    const messaging = firebase.messaging();
+
+    // Topic to use for this demo (server will subscribe your token to this topic)
+    const TOPIC = 'infantguardian';
+
+    // Helper to append text to page
+    function append(msg) {
+      console.log(msg);
+      const el = document.getElementById('messages');
+      el.innerHTML += `<p>${msg}</p>`;
+    }
+
+    // Register service worker, request permission, then get token
+    append('Starting service worker registration...');
+    navigator.serviceWorker.register('firebase-messaging-sw.js')
+      .then((registration) => {
+        append('Service Worker registered with scope: ' + registration.scope);
+        // Log current controller and subscription
+        append('navigator.serviceWorker.controller: ' + (navigator.serviceWorker.controller ? 'present' : 'null'));
+        return registration.pushManager.getSubscription()
+          .then((sub) => {
+            append('Existing push subscription: ' + (sub ? 'found' : 'none'));
+            return { registration, sub };
+          });
+      })
+      .then(({ registration, sub }) => {
+        append('Requesting notification permission...');
+        return Notification.requestPermission().then((permission) => ({ permission, registration, sub }));
+      })
+      .then(({ permission, registration, sub }) => {
+        append('Notification permission result: ' + permission);
+        if (permission !== 'granted') {
+          throw new Error(`Notifications permission not granted: ${permission}`);
+        }
+        const vapidKey = 'BJtCeXdnLpcVt9zj7ME6-LpaFaBq0jWuDIguvKy8dhiscDa6t9uVfBAYQ9iVPP0T4MgDjNzo76-z7iyRZW3Un_Y';
+
+        // Convert base64 (URL-safe) VAPID key to Uint8Array for PushManager
+        function urlBase64ToUint8Array(base64String) {
+          const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+          const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+          const rawData = window.atob(base64);
+          const outputArray = new Uint8Array(rawData.length);
+          for (let i = 0; i < rawData.length; ++i) {
+            outputArray[i] = rawData.charCodeAt(i);
+          }
+          return outputArray;
+        }
+
+        // Only subscribe if we don't already have a subscription.
+        const ensureSubscription = sub
+          ? Promise.resolve(sub)
+          : (append('No push subscription found; subscribing...'),
+            registration.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: urlBase64ToUint8Array(vapidKey)
+            }));
+
+        return ensureSubscription
+          .then((finalSub) => {
+            append('Push subscription: ' + (finalSub ? 'ready' : 'missing'));
+            console.log('Push subscription:', finalSub);
+            append('Calling messaging.getToken with vapidKey and SW registration...');
+            return messaging.getToken({ vapidKey, serviceWorkerRegistration: registration });
+          });
+      })
+      .then((token) => {
+        append('FCM Token: ' + token);
+        append('Subscribing this token to topic: ' + TOPIC);
+        return fetch('http://127.0.0.1:3000/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, topic: TOPIC })
+        })
+          .then(async (resp) => {
+            const j = await resp.json().catch(() => ({}));
+            if (resp.ok && j.ok) {
+              append('Topic subscribe OK: ' + TOPIC);
+            } else {
+              append('Topic subscribe failed: ' + (j.error || JSON.stringify(j)));
+            }
+          })
+          .catch((e) => {
+            append('Failed to call /subscribe: ' + (e && e.message ? e.message : String(e)));
+          });
+      })
+      .catch((err) => {
+        // Log detailed error info for debugging
+        append('Error getting token: ' + (err && err.message ? err.message : String(err)));
+        try {
+          append('Error name: ' + (err && err.name ? err.name : 'n/a'));
+          append('Error stack: ' + (err && err.stack ? err.stack.replace(/\n/g, '<br>') : 'n/a'));
+        } catch (e) {
+          console.error('Failed to stringify error', e);
+        }
+        // Helpful hint for VAPID issues
+        if (err && err.name === 'InvalidAccessError') {
+          append('Hint: InvalidAccessError usually means the VAPID public key is incorrect.');
+          append('Please verify the Web Push (VAPID) public key in Firebase Console → Project settings → Cloud Messaging.');
+        }
+        console.error(err);
+      });
+
+    // Handle incoming messages
+    messaging.onMessage((payload) => {
+      // Display incoming message on the page in red
+      const messagesDiv = document.getElementById('messages');
+      const p = document.createElement('p');
+      p.className = 'received';
+      try {
+        p.textContent = 'Message: ' + JSON.stringify(payload);
+      } catch (e) {
+        p.textContent = 'Message received (unserializable payload)';
+      }
+      messagesDiv.appendChild(p);
+    });
+
+    // One-click send: call local server endpoint which uses firebase-admin to send
+    document.getElementById('sendBtn').addEventListener('click', async () => {
+      append('Sending test message via local server to topic: ' + TOPIC);
+
+      try {
+        const resp = await fetch('http://127.0.0.1:3000/send-topic', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ topic: TOPIC, title: 'Web One-Click Test', body: 'Test sent from page', data: { source: 'inference.html' } })
+        });
+        const j = await resp.json();
+        if (resp.ok && j.ok) {
+          append('Server topic send OK: ' + j.id);
+        } else {
+          append('Server send failed: ' + (j.error || JSON.stringify(j)));
+        }
+      } catch (e) {
+        append('Failed to call local send server: ' + (e && e.message ? e.message : String(e)));
+      }
+    });
+  </script>
+</body>
+</html>
